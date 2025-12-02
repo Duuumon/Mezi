@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mezi | AI Terapeut (Stable)</title>
+    <style>
+        /* --- DESIGN (Calm/Headspace Vibe) --- */
+        :root {
+            --primary-gradient: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            --app-bg: #ffffff;
+            --accent-color: #6C63FF;
+            --chat-ai-bg: #F7FAFC;
+            --text-color: #2D3748;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--primary-gradient);
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .phone-mockup {
+            width: 100%;
+            max-width: 400px;
+            height: 95vh;
+            background: #fff;
+            border-radius: 30px;
+            border: 8px solid rgba(255,255,255,0.6);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+        
+        /* --- MODAL PRO KLÍČ --- */
+        #apiModal {
+            position: absolute; top:0; left:0; right:0; bottom:0;
+            background: rgba(255,255,255,0.98);
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            text-align: center;
+        }
+        #apiModal h2 { margin-bottom: 10px; color: var(--accent-color); }
+        #apiKeyInput {
+            padding: 12px; width: 80%;
+            border: 2px solid #ddd; border-radius: 10px;
+            margin: 15px 0; font-size: 1rem;
+        }
+        .start-btn {
+            background: var(--accent-color); color: white;
+            border: none; padding: 12px 30px;
+            border-radius: 20px; cursor: pointer;
+            font-weight: bold; font-size: 1rem;
+            transition: transform 0.2s;
+        }
+        .start-btn:hover { transform: scale(1.05); }
+
+        /* --- CHAT UI --- */
+        header {
+            padding: 15px 20px;
+            background: rgba(255,255,255,0.95);
+            border-bottom: 1px solid #f0f0f0;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .header-title h1 { margin: 0; font-size: 1.2rem; color: var(--text-color); }
+        .header-title p { margin: 0; font-size: 0.8rem; color: #48BB78; }
+        
+        .chat-area {
+            flex: 1; padding: 20px;
+            overflow-y: auto; display: flex; flex-direction: column; gap: 15px;
+            scroll-behavior: smooth;
+        }
+
+        .message {
+            max-width: 85%; padding: 14px 18px;
+            border-radius: 20px; font-size: 0.95rem; line-height: 1.5;
+            animation: fadeIn 0.3s ease;
+        }
+        .message.ai { background: var(--chat-ai-bg); color: var(--text-color); align-self: flex-start; border-bottom-left-radius: 4px; }
+        .message.user { background: var(--accent-color); color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
+        .message.system { background: #FFFBEB; color: #B7791F; border: 1px solid #FBD38D; align-self: center; font-size: 0.85rem; width: 90%; text-align: center; }
+
+        .input-area {
+            padding: 15px; border-top: 1px solid #f0f0f0;
+            display: flex; gap: 10px; background: #fff;
+        }
+        #userInput {
+            flex: 1; padding: 12px 20px;
+            border: 2px solid #edf2f7; border-radius: 25px; outline: none;
+        }
+        .send-btn {
+            background: var(--accent-color); color: white;
+            border: none; width: 45px; height: 45px;
+            border-radius: 50%; cursor: pointer;
+        }
+
+        /* Loading */
+        .typing { display: none; padding: 10px; margin-left: 20px; }
+        .dot { display: inline-block; width: 8px; height: 8px; background: #ccc; border-radius: 50%; animation: bounce 1.4s infinite; margin: 0 2px; }
+        .dot:nth-child(2) { animation-delay: 0.2s; }
+        .dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="phone-mockup">
+    <div id="apiModal">
+        <h2>🔐 Vstup do Mezi</h2>
+        <p>Vložte váš <strong>Google AI Studio Key</strong></p>
+        <input type="password" id="apiKeyInput" placeholder="AIza...">
+        <button class="start-btn" onclick="saveKey()">Spustit Aplikaci</button>
+        <p id="errorMsg" style="color:red; font-size:0.8rem; margin-top:10px;"></p>
+    </div>
+
+    <header>
+        <div class="header-title">
+            <h1>Mezi</h1>
+            <p>● Online (Gemini Pro)</p>
+        </div>
+        <button onclick="generateReport()" style="border:1px solid #ccc; background:none; padding:6px 12px; border-radius:12px; cursor:pointer;">📝 Report</button>
+    </header>
+
+    <div class="chat-area" id="chatArea">
+        <div class="message ai">Ahoj Petře 👋. Jsem Mezi, tvůj průvodce. Tvůj úkol: "Oslovit cizího člověka". Jak se cítíš?</div>
+    </div>
+
+    <div class="typing" id="typingIndicator">
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+    </div>
+
+    <div class="input-area">
+        <input type="text" id="userInput" placeholder="Napiš zprávu..." onkeypress="handleEnter(event)" autocomplete="off">
+        <button class="send-btn" onclick="sendMessage()">➤</button>
+    </div>
+</div>
+
+<script>
+    let API_KEY = "";
+    // Historie chatu
+    let chatHistory = [
+        {
+            role: "user",
+            parts: [{ text: `
+                Jsi "Mezi", empatický AI terapeutický kouč.
+                Klient: Petr.
+                Cíl: Snížení sociální úzkosti.
+                Úkol: Oslovit jednoho cizího člověka.
+                Instrukce:
+                1. Buď stručný a lidský.
+                2. Motivuj malými kroky.
+                3. Pokud klient projeví strach, nabídni uklidnění.
+            ` }]
+        },
+        {
+            role: "model",
+            parts: [{ text: "Rozumím. Jsem připravena být empatickým průvodcem." }]
+        }
+    ];
+
+    function saveKey() {
+        const key = document.getElementById('apiKeyInput').value.trim();
+        if(key.length < 10) {
+            document.getElementById('errorMsg').innerText = "Klíč vypadá příliš krátký.";
+            return;
+        }
+        API_KEY = key;
+        document.getElementById('apiModal').style.display = 'none';
+    }
+
+    function handleEnter(e) {
+        if (e.key === 'Enter') sendMessage();
+    }
+
+    async function sendMessage() {
+        const input = document.getElementById('userInput');
+        const text = input.value.trim();
+        if (!text) return;
+
+        addMessage("user", text);
+        input.value = '';
+        showTyping(true);
+
+        chatHistory.push({ role: "user", parts: [{ text: text }] });
+
+        try {
+            // ZMĚNA ZDE: Používáme stabilní 'gemini-pro' místo '1.5-flash'
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=${API_KEY}`;
+            
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ contents: chatHistory })
+            });
+
+            const data = await response.json();
+
+            if (data.error) {
+                throw new Error(data.error.message);
+            }
+
+            // Gemini Pro má občas trochu jinou strukturu odpovědi, ale toto je standard
+            const aiResponse = data.candidates[0].content.parts[0].text;
+            
+            showTyping(false);
+            addMessage("ai", aiResponse);
+            chatHistory.push({ role: "model", parts: [{ text: aiResponse }] });
+
+        } catch (error) {
+            showTyping(false);
+            addMessage("system", "⚠️ Chyba: " + error.message);
+        }
+    }
+
+    async function generateReport() {
+        addMessage("system", "⏳ Generuji report...");
+        
+        const reportHistory = [...chatHistory, { 
+            role: "user", 
+            parts: [{ text: "Vygeneruj stručný Týdenní Summary Report pro terapeuta (Stav, Úkoly, Emoce)." }] 
+        }];
+
+        try {
+            // ZMĚNA ZDE: Také používáme 'gemini-pro'
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=${API_KEY}`;
+            
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ contents: reportHistory })
+            });
+            const data = await response.json();
+            const reportText = data.candidates[0].content.parts[0].text;
+            
+            addMessage("system", "📄 REPORT:\n" + reportText);
+
+        } catch (error) {
+            addMessage("system", "Chyba reportu: " + error.message);
+        }
+    }
+
+    function addMessage(type, text) {
+        const div = document.createElement('div');
+        div.className = `message ${type}`;
+        if(type !== 'user') {
+            text = text.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+        }
+        div.innerHTML = text;
+        const area = document.getElementById('chatArea');
+        area.appendChild(div);
+        area.scrollTop = area.scrollHeight;
+    }
+
+    function showTyping(show) {
+        document.getElementById('typingIndicator').style.display = show ? 'block' : 'none';
+        const area = document.getElementById('chatArea');
+        area.scrollTop = area.scrollHeight;
+    }
+</script>
+
+</body>
+</html>
